@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "581878893480",
+    "project_id": "manutencao-condominio-ps1",
+    "storage_bucket": "manutencao-condominio-ps1.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:581878893480:android:com.portoseguro1.app",
+        "android_client_info": {
+          "package_name": "com.portoseguro1.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBlhc0D_5SUQMZsp-7M-mxvGHQ_IkZHXww"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

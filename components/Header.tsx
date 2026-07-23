@@ -303,7 +303,7 @@ const Header: React.FC<HeaderProps> = ({
 
                     <div className="absolute top-full left-0 mt-2 w-48 bg-white rounded-2xl shadow-2xl border border-gray-100 py-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[60] translate-y-2 group-hover:translate-y-0">
                       {managementItems.map(item => {
-                        if (item.id === 'users' && currentUser.role !== Role.ADMIN) return null;
+                        if (item.id === 'users' && ![Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role)) return null;
                         const Icon = item.icon;
                         const isActive = currentView === item.id;
 
@@ -427,7 +427,7 @@ const Header: React.FC<HeaderProps> = ({
             <nav className="flex-1 flex flex-col justify-evenly py-4 overflow-y-auto px-1 min-h-0">
               {navItems.map((item, idx) => {
                 if (item.adminOnly && ![Role.ADMIN, Role.GESTAO, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role)) return null;
-                if (item.id === 'users' && currentUser.role !== Role.ADMIN) return null;
+                if (item.id === 'users' && ![Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role)) return null;
 
                 const Icon = item.icon;
                 const isActive = currentView === item.id;

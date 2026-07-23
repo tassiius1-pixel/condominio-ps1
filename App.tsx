@@ -73,10 +73,10 @@ const App: React.FC = () => {
   // Proteção de rotas e redirecionamento para a Home (Início) caso o usuário não tenha permissão
   useEffect(() => {
     if (currentUser) {
-      const isUserAdmin = currentUser.role === Role.ADMIN;
+      const canAccessUsersView = [Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role);
       const isMgmt = [Role.ADMIN, Role.GESTAO, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role);
 
-      if (mainView === "users" && !isUserAdmin) {
+      if (mainView === "users" && !canAccessUsersView) {
         handleViewChange("home");
       } else if (mainView === "reports" && !isMgmt) {
         handleViewChange("home");
@@ -279,7 +279,7 @@ const App: React.FC = () => {
             case "voting":
               return <VotingModule setView={handleViewChange} />;
             case "users":
-              return currentUser.role === Role.ADMIN ? (
+              return [Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role) ? (
                 <UserManagement setView={handleViewChange} />
               ) : (
                 <Dashboard setView={handleViewChange} />

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",
+    "@capacitor/push-notifications": "^8.1.2",
     "@google/genai": "^1.29.1",
     "@supabase/supabase-js": "^2.81.1",
     "firebase": "^12.5.0",

@@ -1,3 +1,5 @@
+import { Capacitor } from "@capacitor/core";
+import { PushNotifications } from "@capacitor/push-notifications";
 import { messagingPromise, vapidKey } from "./firebase";
 import { getToken, onMessage } from "firebase/messaging";
 import { supabase } from "./supabase";
@@ -13,6 +15,56 @@ export const requestPushPermission = async (
     userId: string,
     customRegistration?: ServiceWorkerRegistration
 ): Promise<PushPermissionResult> => {
+    // 📱 SUPORTE PARA APP NATIVO ANDROID (CAPACITOR)
+    if (Capacitor.isNativePlatform()) {
+        try {
+            console.log("📱 [Push] Plataforma Nativa detectada (Capacitor/Android)");
+            let permStatus = await PushNotifications.checkPermissions();
+            if (permStatus.receive === 'prompt') {
+                permStatus = await PushNotifications.requestPermissions();
+            }
+
+            if (permStatus.receive !== 'granted') {
+                console.warn("❌ Permissão de Notificação negada no Android Nativo.");
+                return { status: 'denied' };
+            }
+
+            await PushNotifications.removeAllListeners();
+
+            await PushNotifications.addListener('registration', async (token) => {
+                console.log("✅ [Push Nativo] Token FCM obtido:", token.value);
+                const { error: tokenError } = await supabase
+                    .from("user_push_tokens")
+                    .upsert({ user_id: userId, token: token.value }, { onConflict: "token" });
+
+                if (tokenError) {
+                    console.error("❌ Erro ao salvar token nativo no Supabase:", tokenError.message);
+                } else {
+                    console.log("💾 Token nativo sincronizado no Supabase para usuário:", userId);
+                }
+
+                await supabase
+                    .from("profiles")
+                    .update({ push_enabled: true })
+                    .eq("id", userId);
+            });
+
+            await PushNotifications.addListener('registrationError', (err) => {
+                console.error("❌ Erro no registro de Push Nativo:", err.error);
+            });
+
+            await PushNotifications.addListener('pushNotificationReceived', (notification) => {
+                console.log("🔥 [Push Nativo Recebido em Foreground]:", notification);
+            });
+
+            await PushNotifications.register();
+            return { status: 'granted', token: 'native' };
+        } catch (nativeErr: any) {
+            console.error("❌ Erro ao inicializar Push Nativo no Android:", nativeErr);
+            return { status: 'error' };
+        }
+    }
+
     if (!("Notification" in window)) {
         console.warn("❌ Notificações não suportadas neste navegador.");
         return { status: 'unsupported' };

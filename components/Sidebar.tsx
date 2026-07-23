@@ -57,11 +57,11 @@ const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   const isManagement = [Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role);
-  const isSuperAdmin = currentUser.role === Role.ADMIN;
+  const canAccessUsers = [Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role);
 
   const normalMenuItems = navItems.filter(item => !item.adminOnly);
   const managementMenuItems = navItems.filter(
-    item => item.adminOnly && (item.id !== 'users' || isSuperAdmin)
+    item => item.adminOnly && (item.id !== 'users' || canAccessUsers)
   );
 
   const getRoleBadge = (role: Role) => {

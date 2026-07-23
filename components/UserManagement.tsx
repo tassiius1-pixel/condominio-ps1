@@ -36,15 +36,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ setView }) => {
   const closeModal = () => setModalConfig(prev => ({ ...prev, isOpen: false }));
 
   if (currentUser?.role !== Role.ADMIN && currentUser?.role !== Role.SINDICO && currentUser?.role !== Role.SUBSINDICO) {
-    // Note: SINDICO/SUBSINDICO shouldn't see this page per requirements, but if they somehow do, we block.
-    // Actually requirements say: "sindico - acesso igual de admin (porém sem acesso aos usuários)"
-    // So only Role.ADMIN should see this. The check below is correct.
-    return <p>Acesso negado.</p>;
-  }
-
-  // Double check: SINDICO/SUBSINDICO should NOT be here.
-  if (currentUser?.role !== Role.ADMIN) {
-    return <p>Acesso negado.</p>;
+    return <p className="text-center py-10 font-bold text-gray-500">Acesso negado.</p>;
   }
 
   const handleRoleChange = (userId: string, newRole: Role) => {
