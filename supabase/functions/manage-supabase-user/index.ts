@@ -73,7 +73,7 @@ serve(async (req) => {
       }
     }
 
-    const { action, email, password, metadata, userId, users } = await req.json()
+    const { action, email, password, metadata, userId, users, role } = await req.json()
 
     if (action === 'batch_create') {
       if (!isBypass) {
@@ -142,6 +142,46 @@ serve(async (req) => {
       if (error) throw error
 
       return new Response(JSON.stringify({ success: true, uid: data.user.id }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200
+      })
+    } else if (action === 'approve') {
+      if (!userId) {
+        throw new Error('Usuário não informado para aprovação.')
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('profiles')
+        .update({ is_approved: true })
+        .eq('id', userId)
+        .select('id')
+        .single()
+
+      if (error) throw error
+
+      return new Response(JSON.stringify({ success: true, uid: data.id }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200
+      })
+    } else if (action === 'update_role') {
+      const allowedTargetRoles = ['PROPRIETARIO', 'INQUILINO', 'GESTAO', 'SINDICO', 'SUBSINDICO']
+      const normalizedRole = String(role || '').toUpperCase()
+
+      if (!userId || !allowedTargetRoles.includes(normalizedRole)) {
+        throw new Error('Usuário ou perfil de acesso inválido.')
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('profiles')
+        .update({ role: normalizedRole })
+        .eq('id', userId)
+        .neq('role', 'ADMIN')
+        .select('id')
+        .single()
+
+      if (error) throw error
+
+      return new Response(JSON.stringify({ success: true, uid: data.id }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 200
       })

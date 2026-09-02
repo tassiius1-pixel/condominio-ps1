@@ -642,16 +642,28 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const updateUserRole = async (userId: string, role: Role) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ role: role.toUpperCase() })
-      .eq("id", userId);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Sessão expirada. Entre novamente.");
 
-    if (!error) {
+      const response = await fetch(`${FUNCTIONS_URL}/manage-supabase-user`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY!,
+          Authorization: `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ action: "update_role", userId, role })
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Não foi possível atualizar o perfil.");
+
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, role } : u)));
       addToast("Perfil atualizado.", "success");
-    } else {
-      addToast("Erro ao atualizar perfil.", "error");
+    } catch (error: any) {
+      console.error("Erro ao atualizar perfil:", error);
+      addToast(error.message || "Erro ao atualizar perfil.", "error");
     }
   };
 
@@ -698,16 +710,28 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const approveUser = async (userId: string) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ is_approved: true })
-      .eq("id", userId);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Sessão expirada. Entre novamente.");
 
-    if (!error) {
+      const response = await fetch(`${FUNCTIONS_URL}/manage-supabase-user`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY!,
+          Authorization: `Bearer ${session.access_token}`
+        },
+        body: JSON.stringify({ action: "approve", userId })
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Não foi possível aprovar o usuário.");
+
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, isApproved: true } : u)));
       addToast("Usuário aprovado com sucesso!", "success");
-    } else {
-      addToast("Erro ao aprovar usuário.", "error");
+    } catch (error: any) {
+      console.error("Erro ao aprovar usuário:", error);
+      addToast(error.message || "Erro ao aprovar usuário.", "error");
     }
   };
 
@@ -746,7 +770,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       description: requestData.description,
       author_id: requestData.authorId,
       type: requestData.type || RequestType.SUGESTOES,
-      sector: requestData.sector || Sector.OUTROS
+      sector: requestData.sector || Sector.OUTROS,
+      priority: requestData.priority || Priority.MEDIA,
+      photos: requestData.photos || []
     }).select().single();
 
     if (!error && data) {
@@ -786,7 +812,9 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         title: updatedRequest.title,
         description: updatedRequest.description,
         type: updatedRequest.type,
-        sector: updatedRequest.sector
+        sector: updatedRequest.sector,
+        priority: updatedRequest.priority,
+        photos: updatedRequest.photos
       })
       .eq("id", updatedRequest.id);
 
