@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useData } from '../hooks/useData';
-import { RequestType, Status, View } from '../types';
+import { Status, View } from '../types';
 import Card from './Card';
 import Skeleton from './Skeleton';
 import { CheckSquareIcon } from './Icons';
@@ -26,18 +26,17 @@ const Board: React.FC<BoardProps> = ({ setView }) => {
     return dateToCheck < threeDaysAgo;
   };
 
-  const allSuggestions = requests
-    .filter(req => req.type === RequestType.SUGESTOES)
+  const allRequests = [...requests]
     .sort((a, b) => {
       const likesA = a.likes?.length || 0;
       const likesB = b.likes?.length || 0;
       return likesB - likesA; // Descending order
     });
 
-  const activeSuggestions = allSuggestions.filter(req => !isArchived(req));
-  const archivedSuggestions = allSuggestions.filter(req => isArchived(req));
+  const activeRequests = allRequests.filter(req => !isArchived(req));
+  const archivedRequests = allRequests.filter(req => isArchived(req));
 
-  const displayedSuggestions = activeTab === 'active' ? activeSuggestions : archivedSuggestions;
+  const displayedRequests = activeTab === 'active' ? activeRequests : archivedRequests;
 
   if (loading) {
     return (
@@ -78,7 +77,7 @@ const Board: React.FC<BoardProps> = ({ setView }) => {
           >
             Ativas
             <span className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] ${activeTab === 'active' ? 'bg-indigo-50 text-indigo-600' : 'bg-gray-200 text-gray-500'}`}>
-              {activeSuggestions.length}
+              {activeRequests.length}
             </span>
           </button>
           <button
@@ -92,13 +91,13 @@ const Board: React.FC<BoardProps> = ({ setView }) => {
           >
             Arquivadas
             <span className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] ${activeTab === 'archived' ? 'bg-indigo-50 text-indigo-600' : 'bg-gray-200 text-gray-500'}`}>
-              {archivedSuggestions.length}
+              {archivedRequests.length}
             </span>
           </button>
         </div>
       </div>
 
-      {displayedSuggestions.length === 0 ? (
+      {displayedRequests.length === 0 ? (
         <div className="text-center py-20 glass rounded-3xl border-2 border-dashed border-gray-200 shadow-inner">
           <div className="w-20 h-20 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckSquareIcon className="w-10 h-10 text-gray-400" />
@@ -112,7 +111,7 @@ const Board: React.FC<BoardProps> = ({ setView }) => {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6">
-          {displayedSuggestions.map((request) => (
+          {displayedRequests.map((request) => (
             <div key={request.id}>
               <Card
                 request={request}
