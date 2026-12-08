@@ -17,6 +17,11 @@ interface AuthContextType {
   loadingAuth: boolean;
 }
 
+const CPF_TAKEN_MSG =
+  "Este CPF já está cadastrado no app. Você já tem uma conta: volte e faça login com seu usuário e senha. Se não lembrar o usuário, fale com a administração.";
+const USERNAME_TAKEN_MSG =
+  "Este nome de usuário já está em uso. Escolha outro ou, se a conta for sua, faça login.";
+
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -179,6 +184,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const email = usernameToEmail(data.username);
       const cleanCpf = data.cpf.replace(/\D/g, "");
 
+      // 0) Verifica antes se o CPF ou o usuário já existem (mensagem clara para o morador)
+      const { data: check, error: checkError } = await supabase.rpc(
+        "check_signup_availability",
+        { p_cpf: cleanCpf, p_username: data.username }
+      );
+      if (!checkError && check) {
+        if (check.cpf_taken) {
+          return { success: false, message: CPF_TAKEN_MSG };
+        }
+        if (check.username_taken) {
+          return { success: false, message: USERNAME_TAKEN_MSG };
+        }
+      }
+
       // 1) Cria no Supabase Auth (O Trigger handle_new_user cria o perfil no banco automaticamente)
       const { error } = await supabase.auth.signUp({
         email,
@@ -205,9 +224,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const errMsg = err?.message?.toLowerCase() || '';
 
       if (errMsg.includes("already registered") || errMsg.includes("already exists") || errMsg.includes("profiles_username_key")) {
-        msg = "Este nome de usuário já está em uso. Tente outro ou faça login.";
+        msg = USERNAME_TAKEN_MSG;
       } else if (errMsg.includes("profiles_cpf_key") || (errMsg.includes("duplicate key") && errMsg.includes("cpf"))) {
-        msg = "Este CPF já está cadastrado em outra conta. Caso tenha perdido o acesso, fale com a administração.";
+        msg = CPF_TAKEN_MSG;
+      } else if (errMsg.includes("database error saving new user")) {
+        msg = "Não foi possível concluir o cadastro. Provavelmente este CPF ou nome de usuário já está cadastrado. Tente fazer login com sua conta existente ou fale com a administração.";
       } else if (errMsg.includes("weak password") || errMsg.includes("should be at least")) {
         msg = "A senha é muito fraca. Use pelo menos 6 caracteres.";
       } else if (err.message) {
