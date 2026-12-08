@@ -148,7 +148,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         role: d.role.toLowerCase() as Role,
         email: d.email,
         phone: d.phone || "",
-        isApproved: !!d.is_approved
+        isApproved: !!d.is_approved,
+        pushEnabled: !!d.push_enabled
       })));
     }
   }, []);

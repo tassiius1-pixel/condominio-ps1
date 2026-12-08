@@ -65,6 +65,7 @@ export interface User {
   email: string;
   phone?: string;
   isApproved?: boolean;
+  pushEnabled?: boolean;
 }
 
 export interface Comment {
