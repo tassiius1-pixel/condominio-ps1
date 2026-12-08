@@ -72,7 +72,7 @@ set search_path = public
 as $$
   select exists (
     select 1 from public.profiles
-    where id = p_user and lower(role) in ('admin', 'sindico', 'subsindico')
+    where id = p_user and lower(role::text) in ('admin', 'sindico', 'subsindico')
   );
 $$;
 
