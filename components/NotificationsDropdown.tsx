@@ -5,6 +5,8 @@ import type { Notification } from "../types";
 import { supabase } from "../services/supabase";
 import { TrashIcon, XIcon } from "./Icons";
 import { requestPushPermission } from "../services/pushNotifications";
+import { createPortal } from "react-dom";
+import NotificationDiagnostics from "./NotificationDiagnostics";
 
 interface Props {
   open: boolean;
@@ -19,10 +21,12 @@ const NotificationsDropdown: React.FC<Props> = ({ open, onClose, triggerRef, cla
   const { currentUser } = useAuth();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [isPushLoading, setIsPushLoading] = React.useState(false);
+  const [showDiagnostics, setShowDiagnostics] = React.useState(false);
 
   // Fechar ao clicar fora
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
+      if (showDiagnostics) return; // a tela de teste está aberta
       if (
         dropdownRef.current &&
         !dropdownRef.current.contains(event.target as Node) &&
@@ -41,7 +45,7 @@ const NotificationsDropdown: React.FC<Props> = ({ open, onClose, triggerRef, cla
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [open, onClose, triggerRef]);
+  }, [open, onClose, triggerRef, showDiagnostics]);
 
   // Marcar como lidas ao abrir
   useEffect(() => {
@@ -175,6 +179,23 @@ const NotificationsDropdown: React.FC<Props> = ({ open, onClose, triggerRef, cla
           </div>
         )
       }
+
+      {/* Testar notificações deste aparelho (sempre visível) */}
+      {currentUser && (
+        <div className="p-2 border-t border-gray-100 text-center">
+          <button
+            onClick={() => setShowDiagnostics(true)}
+            className="text-[11px] font-bold text-gray-500 hover:text-indigo-600 transition-colors w-full py-1 rounded-lg hover:bg-indigo-50"
+          >
+            🔧 Testar notificações neste aparelho
+          </button>
+        </div>
+      )}
+
+      {showDiagnostics && currentUser && createPortal(
+        <NotificationDiagnostics userId={currentUser.id} onClose={() => setShowDiagnostics(false)} />,
+        document.body
+      )}
     </div >
   );
 };

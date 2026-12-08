@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 // FIX: Corrected React import for hooks.
 import React, { useState, useEffect } from "react";
 import { useAuth } from "./hooks/useAuth";
@@ -172,7 +173,9 @@ const App: React.FC = () => {
         window.addEventListener('click', unlockAudio);
         window.addEventListener('touchstart', unlockAudio);
 
-        if (hasNotificationSupport && (Notification.permission === 'granted' || Notification.permission === 'default')) {
+        // No app Android (Capacitor) não existe "Notification" no navegador interno,
+        // mas o registro nativo funciona: sempre (re)cadastra o celular ao abrir o app.
+        if (Capacitor.isNativePlatform() || (hasNotificationSupport && (Notification.permission === 'granted' || Notification.permission === 'default'))) {
           try {
             await requestPushPermission(currentUser.id);
           } catch (error) {
