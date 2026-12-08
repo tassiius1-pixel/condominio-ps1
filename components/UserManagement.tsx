@@ -187,6 +187,16 @@ const UserManagement: React.FC<UserManagementProps> = ({ setView }) => {
           </button>
         </div>
 
+        {/* Resumo de quem recebe notificações */}
+        <div className="mb-4 rounded-2xl border border-gray-200 bg-white p-4 text-sm text-gray-700">
+          🔔 <strong>{activeUsers.filter(u => u.pushEnabled).length}</strong> de <strong>{activeUsers.length}</strong> moradores com notificações ativas no celular.
+          {activeUsers.some(u => !u.pushEnabled) && (
+            <span className="block text-xs text-gray-500 mt-1">
+              Quem está com "Desativadas" não recebe avisos de reservas no celular (só no sino do app). Peça para instalar o app e tocar em "Permitir" notificações.
+            </span>
+          )}
+        </div>
+
         {/* Visualização Mobile: Cards empilhados */}
         <div className="md:hidden space-y-4">
           {activeTab === 'active' ? (
@@ -205,6 +215,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ setView }) => {
                       <span className="text-gray-300">|</span>
                       <span className="font-mono">{formatCPF(user.cpf)}</span>
                     </div>
+                    <div className="mt-2"><span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${user.pushEnabled ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>{user.pushEnabled ? '🔔 Ativas' : '🔕 Desativadas'}</span></div>
                   </div>
                   <button
                     onClick={() => handleDeleteUser(user)}
@@ -300,6 +311,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ setView }) => {
                   <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">CPF</th>
                   <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Casa</th>
                   <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Perfil</th>
+                  <th scope="col" className="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Notificações</th>
                   <th scope="col" className="relative px-6 py-4">
                     <span className="sr-only">Ações</span>
                   </th>
@@ -325,6 +337,7 @@ const UserManagement: React.FC<UserManagementProps> = ({ setView }) => {
                         <option value={Role.SUBSINDICO}>Subsíndico</option>
                       </select>
                     </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm"><span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${user.pushEnabled ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>{user.pushEnabled ? '🔔 Ativas' : '🔕 Desativadas'}</span></td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <button
                         onClick={() => handleDeleteUser(user)}

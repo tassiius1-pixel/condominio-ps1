@@ -9,6 +9,7 @@ import {
   Notification,
   Toast,
   Reservation,
+  WaitlistEntry,
   Occurrence,
   Comment,
   Voting,
@@ -63,6 +64,10 @@ interface DataContextType {
   votings: Voting[];
   addReservation: (reservation: Omit<Reservation, "id" | "createdAt">) => void;
   cancelReservation: (reservationId: string) => void;
+  waitlist: WaitlistEntry[];
+  joinWaitlist: (entry: Omit<WaitlistEntry, "id" | "createdAt">) => Promise<boolean>;
+  leaveWaitlist: (entryId: string) => Promise<void>;
+  confirmReservation: (reservationId: string) => Promise<void>;
   addOccurrence: (data: Omit<Occurrence, 'id' | 'createdAt' | 'status'>) => Promise<void>;
   addVoting: (voting: Omit<Voting, 'id' | 'votes' | 'createdAt'>) => void;
   vote: (votingId: string, optionIds: string[], currentUser: User) => Promise<void>;
@@ -109,6 +114,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [toasts, setToasts] = useState<Toast[]>([]);
   const fetchNotificationsTimeout = React.useRef<any>(null);
   const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
   const [occurrences, setOccurrences] = useState<Occurrence[]>([]);
   const [votings, setVotings] = useState<Voting[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -142,7 +148,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         role: d.role.toLowerCase() as Role,
         email: d.email,
         phone: d.phone || "",
-        isApproved: !!d.is_approved
+        isApproved: !!d.is_approved,
+        pushEnabled: !!d.push_enabled
       })));
     }
   }, []);
@@ -210,6 +217,26 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         houseNumber: d.house_number !== null && d.house_number !== undefined ? Number(d.house_number) : Number(d.profiles?.house_number || 0),
         area: d.area as any,
         date: d.date,
+        createdAt: d.created_at,
+        confirmedAt: d.confirmed_at ?? null,
+        confirmationRequestedAt: d.confirmation_requested_at ?? null
+      })));
+    }
+  }, []);
+
+  const fetchWaitlist = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("reservation_waitlist")
+      .select("*")
+      .order("created_at", { ascending: true });
+    if (data && !error) {
+      setWaitlist(data.map(d => ({
+        id: d.id,
+        area: d.area,
+        date: d.date,
+        userId: d.user_id,
+        userName: d.user_name || "Desconhecido",
+        houseNumber: Number(d.house_number || 0),
         createdAt: d.created_at
       })));
     }
@@ -439,6 +466,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           fetchUsers(),
           fetchRequests(),
           fetchReservations(),
+          fetchWaitlist(),
           fetchOccurrences(),
           fetchVotings(),
           fetchNotices(),
@@ -465,6 +493,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const chComments = supabase.channel("rt-comments").on("postgres_changes", { event: "*", schema: "public", table: "comments" }, fetchRequests).subscribe();
       const chCommentLikes = supabase.channel("rt-comment-likes").on("postgres_changes", { event: "*", schema: "public", table: "comment_likes" }, fetchRequests).subscribe();
       const chRes = supabase.channel("rt-reservations").on("postgres_changes", { event: "*", schema: "public", table: "reservations" }, fetchReservations).subscribe();
+      const chWaitlist = supabase.channel("rt-waitlist").on("postgres_changes", { event: "*", schema: "public", table: "reservation_waitlist" }, fetchWaitlist).subscribe();
       const chOcc = supabase.channel("rt-occurrences").on("postgres_changes", { event: "*", schema: "public", table: "occurrences" }, fetchOccurrences).subscribe();
       const chVotings = supabase.channel("rt-votings").on("postgres_changes", { event: "*", schema: "public", table: "votings" }, fetchVotings).subscribe();
       const chVotes = supabase.channel("rt-votes").on("postgres_changes", { event: "*", schema: "public", table: "votes" }, fetchVotings).subscribe();
@@ -480,7 +509,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
       activeChannels = [
         chUsers, chRequests, chLikes, chComments, chCommentLikes,
-        chRes, chOcc, chVotings, chVotes, chNotices, chReactions,
+        chRes, chWaitlist, chOcc, chVotings, chVotes, chNotices, chReactions,
         chDocs, chBoletos, chBoletoUploads, chNotif, chNotifReads,
         chAlbums, chMedia
       ];
@@ -493,6 +522,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setUsers([]);
       setRequests([]);
       setReservations([]);
+      setWaitlist([]);
       setOccurrences([]);
       setVotings([]);
       setNotices([]);
@@ -531,7 +561,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       subscription.unsubscribe();
       unsubscribeAll();
     };
-  }, [fetchUsers, fetchRequests, fetchReservations, fetchOccurrences, fetchVotings, fetchNotices, fetchDocuments, fetchNotifications, fetchBoletos, fetchBoletoUploads, fetchAlbums, fetchGalleryMedia]);
+  }, [fetchUsers, fetchRequests, fetchReservations, fetchWaitlist, fetchOccurrences, fetchVotings, fetchNotices, fetchDocuments, fetchNotifications, fetchBoletos, fetchBoletoUploads, fetchAlbums, fetchGalleryMedia]);
 
   const findUserByCpf = (cpf: string) => users.find((u) => u.cpf === cpf);
 
@@ -1214,11 +1244,59 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const { error } = await supabase.from("reservations").delete().eq("id", reservationId);
     if (!error) {
       addToast("Reserva cancelada.", "info");
+      // Se havia lista de espera, o servidor já passou a vaga para o próximo da fila
+      fetchReservations();
+      fetchWaitlist();
     } else {
       addToast("Erro ao cancelar reserva.", "error");
       // Reverte em caso de erro
       setReservations(previousReservations);
     }
+  };
+
+  const joinWaitlist = async (entry: Omit<WaitlistEntry, "id" | "createdAt">): Promise<boolean> => {
+    const { error } = await supabase.from("reservation_waitlist").insert({
+      area: entry.area,
+      date: entry.date,
+      user_id: entry.userId,
+      user_name: entry.userName || null,
+      house_number: entry.houseNumber
+    });
+    if (error) {
+      if (error.code === "23505") {
+        addToast("Você já está na lista de espera desta área para este dia.", "info");
+      } else {
+        console.error("Erro ao entrar na lista de espera:", error);
+        addToast("Erro ao entrar na lista de espera.", "error");
+      }
+      return false;
+    }
+    addToast("Você entrou na lista de espera! Se a reserva for cancelada, ela passa automaticamente para você.", "success");
+    fetchWaitlist();
+    return true;
+  };
+
+  const leaveWaitlist = async (entryId: string) => {
+    const previous = [...waitlist];
+    setWaitlist(prev => prev.filter(w => w.id !== entryId));
+    const { error } = await supabase.from("reservation_waitlist").delete().eq("id", entryId);
+    if (error) {
+      addToast("Erro ao sair da lista de espera.", "error");
+      setWaitlist(previous);
+    } else {
+      addToast("Você saiu da lista de espera.", "info");
+    }
+  };
+
+  const confirmReservation = async (reservationId: string) => {
+    const { data, error } = await supabase.rpc("confirm_reservation", { p_reservation_id: reservationId });
+    if (error || data === false) {
+      console.error("Erro ao confirmar reserva:", error);
+      addToast("Não foi possível confirmar a reserva.", "error");
+      return;
+    }
+    setReservations(prev => prev.map(r => r.id === reservationId ? { ...r, confirmedAt: new Date().toISOString() } : r));
+    addToast("Reserva confirmada! Obrigado.", "success");
   };
 
   const addOccurrence = async (data: Omit<Occurrence, 'id' | 'createdAt' | 'status'>) => {
@@ -1997,6 +2075,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const clearLegacyData = async () => {
     try {
       await supabase.from("requests").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+      // Limpa a lista de espera antes, para as reservas apagadas não passarem para a fila
+      await supabase.from("reservation_waitlist").delete().neq("id", "00000000-0000-0000-0000-000000000000");
       await supabase.from("reservations").delete().neq("id", "00000000-0000-0000-0000-000000000000");
       addToast("Dados antigos limpos com sucesso.", "success");
     } catch (error) {
@@ -2033,6 +2113,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     votings,
     addReservation,
     cancelReservation,
+    waitlist,
+    joinWaitlist,
+    leaveWaitlist,
+    confirmReservation,
     addOccurrence,
     addVoting,
     vote: castVote,
@@ -2071,6 +2155,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     toasts,
     loading,
     reservations,
+    waitlist,
     occurrences,
     votings,
     notices,
