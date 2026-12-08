@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { messagingPromise, vapidKey } from "./firebase";
-import { getToken, onMessage } from "firebase/messaging";
+import { getToken, deleteToken, onMessage } from "firebase/messaging";
 import { supabase } from "./supabase";
 
 export type PushPermissionResult =
@@ -135,6 +135,31 @@ export const requestPushPermission = async (
         }
 
         if (!token) return { status: 'error' };
+
+        // 🔄 Se o servidor apagou este cadastro (o Google avisou que ele morreu),
+        // descarta o cadastro antigo guardado no aparelho e pede um novo.
+        try {
+            const lastToken = localStorage.getItem("push_token_last");
+            if (lastToken === token) {
+                const { data: existing, error: checkError } = await supabase
+                    .from("user_push_tokens")
+                    .select("token")
+                    .eq("token", token)
+                    .maybeSingle();
+                if (!checkError && !existing) {
+                    console.warn("♻️ Cadastro de push expirado. Gerando um novo...");
+                    await deleteToken(messaging);
+                    const fresh = await getToken(messaging, {
+                        vapidKey,
+                        serviceWorkerRegistration: registration
+                    });
+                    if (fresh) token = fresh;
+                }
+            }
+            localStorage.setItem("push_token_last", token);
+        } catch (refreshErr) {
+            console.warn("Não foi possível verificar o cadastro de push:", refreshErr);
+        }
 
         console.log("✅ Token obtido:", token.substring(0, 10) + "...");
         const { error: tokenError } = await supabase
