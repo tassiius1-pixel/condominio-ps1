@@ -103,6 +103,16 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
         .filter(r => r.userId === currentUser?.id && !r.confirmedAt && r.confirmationRequestedAt)
         .sort((a, b) => a.date.localeCompare(b.date));
 
+    const isAdminRole = !!currentUser && [Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role);
+    const todayStr = new Date().toISOString().split('T')[0];
+    const unconfirmedForAdmin = isAdminRole
+        ? reservations
+            .filter(r => !r.confirmedAt && r.confirmationRequestedAt && r.date >= todayStr)
+            .sort((a, b) => a.date.localeCompare(b.date))
+        : [];
+    const hoursSince = (iso?: string | null) =>
+        iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 3600000) : 0;
+
     const formatArea = (area: string) =>
         area === 'salao_festas' ? 'Salão de Festas' : area === 'churrasco1' ? 'Churrasqueira 1' : 'Churrasqueira 2';
 
@@ -262,7 +272,7 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
                     <div>
                         <h3 className="text-sm font-black text-amber-900">⏳ Confirme sua reserva</h3>
                         <p className="text-xs text-amber-800 mt-0.5">
-                            Se não confirmar em até 48h após o aviso, a reserva é liberada para a lista de espera.
+                            Toque em "Confirmar" para avisar a administração que você vai usar o espaço.
                         </p>
                     </div>
                     {myPendingConfirmations.map(r => (
@@ -278,6 +288,49 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
                             </button>
                         </div>
                     ))}
+                </div>
+            )}
+
+            {/* Administração: reservas não confirmadas */}
+            {unconfirmedForAdmin.length > 0 && (
+                <div className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3">
+                    <div>
+                        <h3 className="text-sm font-black text-gray-900">📋 Reservas não confirmadas ({unconfirmedForAdmin.length})</h3>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                            O morador já foi avisado. Nenhuma reserva é cancelada automaticamente: se precisar, entre em contato ou cancele aqui.
+                        </p>
+                    </div>
+                    {unconfirmedForAdmin.map(r => {
+                        const queue = waitlist.filter(w => w.date === r.date && w.area === r.area).length;
+                        const hours = hoursSince(r.confirmationRequestedAt);
+                        return (
+                            <div key={r.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 p-3">
+                                <div>
+                                    <p className="text-xs font-bold text-gray-800">
+                                        Casa {r.houseNumber} • {r.userName.split(' ')[0]} — {formatArea(r.area)} • {new Date(r.date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}
+                                    </p>
+                                    <p className={`text-[11px] mt-0.5 ${hours >= 48 ? 'text-red-600 font-bold' : 'text-gray-500'}`}>
+                                        Aviso enviado há {hours < 1 ? 'menos de 1h' : `${hours}h`}
+                                        {queue > 0 && <span className="text-indigo-600 font-bold"> • {queue} na lista de espera</span>}
+                                    </p>
+                                </div>
+                                <div className="flex gap-2 shrink-0">
+                                    <button
+                                        onClick={() => confirmReservation(r.id)}
+                                        className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-[11px] font-bold uppercase tracking-wide hover:bg-green-700 active:scale-95 transition-all"
+                                    >
+                                        Confirmar
+                                    </button>
+                                    <button
+                                        onClick={() => handleCancelClick(r)}
+                                        className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-[11px] font-bold uppercase tracking-wide hover:bg-red-100 active:scale-95 transition-all"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             )}
 
