@@ -9,7 +9,7 @@ export type PushPermissionResult =
     | { status: 'denied' }
     | { status: 'blocked' }
     | { status: 'unsupported' }
-    | { status: 'error' };
+    | { status: 'error'; detail?: string };
 
 export const requestPushPermission = async (
     userId: string,
@@ -61,7 +61,7 @@ export const requestPushPermission = async (
             return { status: 'granted', token: 'native' };
         } catch (nativeErr: any) {
             console.error("❌ Erro ao inicializar Push Nativo no Android:", nativeErr);
-            return { status: 'error' };
+            return { status: 'error', detail: `Registro nativo: ${nativeErr?.message || nativeErr}` };
         }
     }
 
@@ -90,11 +90,17 @@ export const requestPushPermission = async (
         const messaging = await messagingPromise;
         if (!messaging) return { status: 'unsupported' };
 
+
         // --- MELHORIA SOS: PWA Controller Sync ---
         let registration = customRegistration;
         if (!registration) {
             registration = await navigator.serviceWorker.getRegistration('/');
-            if (!registration) registration = await navigator.serviceWorker.ready;
+            // Sem service worker instalado (ex.: app recém-instalado no iPhone):
+            // instala agora em vez de esperar para sempre.
+            if (!registration) {
+                console.warn("⚠️ Nenhum service worker encontrado. Registrando agora...");
+                registration = await navigator.serviceWorker.register("/sw-sos-v2.js?v=2.1");
+            }
         }
 
         // Aguarda ativação
@@ -104,7 +110,7 @@ export const requestPushPermission = async (
             attempts++;
         }
 
-        if (!registration.active) return { status: 'error' };
+        if (!registration.active) return { status: 'error', detail: 'Service worker não ficou ativo (recarregue o app e tente de novo).' };
 
         // Fallback para quando o SW está ativo mas não controla a página
         if (!navigator.serviceWorker.controller) {
@@ -134,7 +140,7 @@ export const requestPushPermission = async (
             }
         }
 
-        if (!token) return { status: 'error' };
+        if (!token) return { status: 'error', detail: 'O Firebase não devolveu um cadastro (token vazio).' };
 
         // 🔄 Se o servidor apagou este cadastro (o Google avisou que ele morreu),
         // descarta o cadastro antigo guardado no aparelho e pede um novo.
@@ -168,6 +174,7 @@ export const requestPushPermission = async (
 
         if (tokenError) {
             console.error("❌ Erro ao salvar token no Supabase:", tokenError.message);
+            return { status: 'error', detail: `Erro ao salvar o cadastro no banco: ${tokenError.message}` };
         } else {
             console.log("💾 Token sincronizado no Supabase para usuário:", userId);
         }
@@ -185,8 +192,7 @@ export const requestPushPermission = async (
 
     } catch (error: any) {
         console.error("❌ ERRO FINAL NO TOKEN:", error);
-        // Error is logged, caller can handle UI if needed
-        return { status: 'error' };
+        return { status: 'error', detail: `${error?.name || 'Erro'}: ${error?.message || error}` };
     }
 };
 
