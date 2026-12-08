@@ -195,14 +195,6 @@ const FacilityList: React.FC<FacilityListProps> = ({
                 <ul className="text-xs text-blue-800 space-y-2 leading-relaxed">
                     <li className="flex gap-2">
                         <span className="font-bold">•</span>
-                        <span><strong>Churrasqueiras:</strong> Antecedência máx. de 15 dias.</span>
-                    </li>
-                    <li className="flex gap-2">
-                        <span className="font-bold">•</span>
-                        <span><strong>Salão de Festas:</strong> Antecedência máx. de 6 meses.</span>
-                    </li>
-                    <li className="flex gap-2">
-                        <span className="font-bold">•</span>
                         <span><strong>Exclusividade:</strong> Não é permitido reservar Salão e Churrasqueira no mesmo dia.</span>
                     </li>
                     {(currentUser?.role === Role.ADMIN || currentUser?.role === Role.SINDICO || currentUser?.role === Role.SUBSINDICO) && (

@@ -54,16 +54,8 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
         const checkDate = new Date(date);
         checkDate.setHours(0, 0, 0, 0);
 
-        if (checkDate < today) return true;
-
-        const diffTime = Math.abs(checkDate.getTime() - today.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-        if (type === 'churrasco') {
-            return diffDays > 14;
-        } else {
-            return diffDays > 180;
-        }
+        // Apenas datas passadas ficam bloqueadas (sem limite de antecedência)
+        return checkDate < today;
     };
 
     const getReservationsForDate = (date: Date) => {
