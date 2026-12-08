@@ -107,7 +107,8 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
     const todayStr = new Date().toISOString().split('T')[0];
     const unconfirmedForAdmin = isAdminRole
         ? reservations
-            .filter(r => !r.confirmedAt && r.confirmationRequestedAt && r.date >= todayStr)
+            .filter(r => !r.confirmedAt && r.confirmationRequestedAt && r.date >= todayStr &&
+                waitlist.some(w => w.date === r.date && w.area === r.area))
             .sort((a, b) => a.date.localeCompare(b.date))
         : [];
     const hoursSince = (iso?: string | null) =>
@@ -295,9 +296,9 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
             {unconfirmedForAdmin.length > 0 && (
                 <div className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3">
                     <div>
-                        <h3 className="text-sm font-black text-gray-900">📋 Reservas não confirmadas ({unconfirmedForAdmin.length})</h3>
+                        <h3 className="text-sm font-black text-gray-900">📋 Reservas não confirmadas com lista de espera ({unconfirmedForAdmin.length})</h3>
                         <p className="text-xs text-gray-500 mt-0.5">
-                            O morador já foi avisado. Nenhuma reserva é cancelada automaticamente: se precisar, entre em contato ou cancele aqui.
+                            Reservas sem confirmação com pessoas na lista de espera. Entre em contato com o morador e confirme ou cancele (ao cancelar, a vaga passa para o 1º da fila).
                         </p>
                     </div>
                     {unconfirmedForAdmin.map(r => {

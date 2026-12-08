@@ -283,7 +283,7 @@ const FacilityList: React.FC<FacilityListProps> = ({
                     </li>
                     <li className="flex gap-2">
                         <span className="font-bold">•</span>
-                        <span><strong>Confirmação:</strong> 7 dias antes da data você recebe um aviso para confirmar no app. Se não confirmar, a administração é avisada e entra em contato.</span>
+                        <span><strong>Confirmação:</strong> 7 dias antes da data você recebe um aviso para confirmar no app. Se não confirmar e houver lista de espera, a administração entra em contato.</span>
                     </li>
                     <li className="flex gap-2">
                         <span className="font-bold">•</span>

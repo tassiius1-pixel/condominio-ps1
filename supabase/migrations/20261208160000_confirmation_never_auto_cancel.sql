@@ -4,7 +4,9 @@
 -- O sistema NUNCA cancela uma reserva sozinho. Ele:
 --  1) pede a confirmação 7 dias antes;
 --  2) lembra o morador quando faltam 24h para o prazo de 48h;
---  3) após 48h sem confirmação, avisa a ADMINISTRAÇÃO, que decide.
+--  3) após 48h sem confirmação, avisa a ADMINISTRAÇÃO (síndico, subsíndico
+--     e admin) SOMENTE se houver alguém na lista de espera. A administração
+--     entra em contato com o morador e decide.
 -- =====================================================================
 
 alter table public.reservations
@@ -61,7 +63,8 @@ begin
     );
   end loop;
 
-  -- 3) Após 48h sem confirmação: avisa a administração (a reserva CONTINUA valendo)
+  -- 3) Após 48h sem confirmação E com lista de espera: avisa a administração
+  --    (a reserva CONTINUA valendo; se entrar alguém na fila depois, avisa nessa hora)
   for r in
     select * from public.reservations
      where confirmed_at is null
@@ -69,11 +72,13 @@ begin
        and confirmation_overdue_notified_at is null
        and date::date >= v_today
   loop
-    update public.reservations set confirmation_overdue_notified_at = now() where id = r.id;
-
     select count(*) into v_queue
       from public.reservation_waitlist
      where area = r.area and date = r.date::date;
+
+    continue when v_queue = 0;
+
+    update public.reservations set confirmation_overdue_notified_at = now() where id = r.id;
 
     for a in
       select id from public.profiles
@@ -82,10 +87,9 @@ begin
       perform public.notify_user(
         a.id,
         'Reserva não confirmada',
-        format('Casa %s (%s) não confirmou o %s do dia %s.%s Veja em Reservas → "Reservas não confirmadas".',
+        format('Casa %s (%s) não confirmou o %s do dia %s e há %s pessoa(s) na lista de espera. Entre em contato com o morador e confirme ou cancele em Reservas → "Reservas não confirmadas".',
                coalesce(r.house_number::text, '?'), coalesce(r.user_name, 'morador'),
-               public.reservation_area_label(r.area), to_char(r.date::date, 'DD/MM/YYYY'),
-               case when v_queue > 0 then format(' Há %s pessoa(s) na lista de espera.', v_queue) else '' end)
+               public.reservation_area_label(r.area), to_char(r.date::date, 'DD/MM/YYYY'), v_queue)
       );
     end loop;
   end loop;
