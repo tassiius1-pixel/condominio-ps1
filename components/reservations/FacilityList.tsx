@@ -16,6 +16,7 @@ interface FacilityProps {
     canJoinWaitlist: boolean;
     onJoinWaitlist: (area: any) => void;
     onLeaveWaitlist: () => void;
+    waitlistBlockedReason?: string | null;
 }
 
 const FacilityCard: React.FC<FacilityProps> = ({
@@ -31,7 +32,8 @@ const FacilityCard: React.FC<FacilityProps> = ({
     myWaitlistPosition,
     canJoinWaitlist,
     onJoinWaitlist,
-    onLeaveWaitlist
+    onLeaveWaitlist,
+    waitlistBlockedReason
 }) => (
     <div className={`relative overflow-hidden rounded-xl border transition-all duration-300 ${isReserved ? 'bg-gray-50 border-gray-200 opacity-75' : 'bg-white border-gray-200 hover:shadow-md hover:border-gray-300'}`}>
         <div className="p-4 flex items-center justify-between">
@@ -64,7 +66,7 @@ const FacilityCard: React.FC<FacilityProps> = ({
         </div>
 
         {/* Lista de espera */}
-        {isReserved && (myWaitlistPosition !== null || canJoinWaitlist || waitlistCount > 0) && (
+        {isReserved && (myWaitlistPosition !== null || canJoinWaitlist || waitlistCount > 0 || !!waitlistBlockedReason) && (
             <div className="px-4 pb-3 -mt-1 flex items-center justify-between gap-2">
                 <p className="text-[11px] text-gray-500">
                     {myWaitlistPosition !== null
@@ -87,6 +89,9 @@ const FacilityCard: React.FC<FacilityProps> = ({
                     >
                         Entrar na lista de espera
                     </button>
+                )}
+                {myWaitlistPosition === null && !canJoinWaitlist && waitlistBlockedReason && (
+                    <span className="text-[10px] font-semibold text-gray-400 text-right">{waitlistBlockedReason}</span>
                 )}
             </div>
         )}
@@ -131,13 +136,24 @@ const FacilityList: React.FC<FacilityListProps> = ({
         const queue = dateWaitlist.filter(w => w.area === area);
         const myIndex = queue.findIndex(w => w.userId === currentUser?.id);
         const reservation = dateReservations.find(r => r.area === area);
-        const isMine = !!reservation && (reservation.userId === currentUser?.id || reservation.houseNumber === currentUser?.houseNumber);
+        // A reserva é "minha" se for da minha casa. Reservas que o síndico/admin
+        // fez em nome de outra casa NÃO contam como dele.
+        const myHouse = currentUser?.houseNumber;
+        const isMine = !!reservation && (
+            (myHouse !== undefined && myHouse !== null && Number(reservation.houseNumber) === Number(myHouse)) ||
+            (!isAdminOrSindico && reservation.userId === currentUser?.id)
+        );
         const pastOrBlocked = !selectedDate || isDateDisabled(selectedDate, area === 'salao_festas' ? 'salao' : 'churrasco');
         const conflict = area === 'salao_festas' ? userHasChurrasco : userHasSalao;
         return {
             waitlistCount: queue.length,
             myWaitlistPosition: myIndex >= 0 ? myIndex + 1 : null,
             canJoinWaitlist: !!currentUser && !isMine && !pastOrBlocked && !conflict,
+            waitlistBlockedReason: !currentUser || isMine || pastOrBlocked ? null
+                : conflict ? (area === 'salao_festas'
+                    ? 'Sua casa já tem churrasqueira neste dia'
+                    : 'Sua casa já tem o Salão neste dia')
+                    : null,
             onJoinWaitlist,
             onLeaveWaitlist: () => myIndex >= 0 && onLeaveWaitlist(queue[myIndex].id),
         };
