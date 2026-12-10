@@ -159,9 +159,11 @@ const FacilityList: React.FC<FacilityListProps> = ({
     };
 
     return (
-        <div className="space-y-6">
+        // No computador o painel inteiro (dia + regras) acompanha a rolagem junto;
+        // no celular nada fica "grudado" na tela.
+        <div className="space-y-6 lg:sticky lg:top-6">
             {/* Selected Date Info */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden sticky top-6">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="p-6 border-b border-gray-100 bg-gray-50/30">
                     <h3 className="text-lg font-bold text-gray-900">
                         {selectedDate ? (
