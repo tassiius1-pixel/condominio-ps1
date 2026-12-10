@@ -187,15 +187,49 @@ serve(async (req) => {
                     })
                 });
                 const responseData = await fcmRes.json();
-                return { token: token.substring(0, 10) + "...", status: fcmRes.status, response: responseData };
+                return { token: token.substring(0, 10) + "...", fullToken: token, status: fcmRes.status, response: responseData };
             } catch (err) {
-                return { token: token.substring(0, 10) + "...", error: err.message };
+                return { token: token.substring(0, 10) + "...", fullToken: token, error: err.message };
             }
         }));
 
         console.log("✅ [Push] Resultados do envio:", JSON.stringify(results));
 
-        return new Response(JSON.stringify({ success: true, count: tokens.length, results }), {
+        // 🧹 Remove cadastros de celulares que o Google informou que não existem mais
+        // (app desinstalado, cadastro expirado). Assim o próximo acesso gera um novo
+        // e o painel de usuários mostra a situação real.
+        const deadTokens = results
+            .filter((r: any) => {
+                const err = r.response?.error;
+                const code = err?.details?.find((d: any) => d.errorCode)?.errorCode;
+                return r.status === 404 || code === "UNREGISTERED" ||
+                    (r.status === 400 && /registration token/i.test(err?.message || ""));
+            })
+            .map((r: any) => r.fullToken);
+
+        if (deadTokens.length > 0) {
+            const { data: deadRows } = await supabaseClient
+                .from("user_push_tokens")
+                .select("user_id")
+                .in("token", deadTokens);
+            await supabaseClient.from("user_push_tokens").delete().in("token", deadTokens);
+
+            const affectedUsers = [...new Set((deadRows || []).map((r: any) => r.user_id))];
+            for (const uid of affectedUsers) {
+                const { count } = await supabaseClient
+                    .from("user_push_tokens")
+                    .select("token", { count: "exact", head: true })
+                    .eq("user_id", uid);
+                if (!count) {
+                    await supabaseClient.from("profiles").update({ push_enabled: false }).eq("id", uid);
+                }
+            }
+            console.log(`🧹 [Push] ${deadTokens.length} cadastro(s) expirado(s) removido(s).`);
+        }
+
+        const publicResults = results.map(({ fullToken, ...rest }: any) => rest);
+
+        return new Response(JSON.stringify({ success: true, count: tokens.length, removed: deadTokens.length, results: publicResults }), {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         })
 

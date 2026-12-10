@@ -1,5 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap');
 
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
   color-scheme: light;
   --primary: #4f46e5;
@@ -185,6 +189,10 @@ h4 {
 }
 
 /* Global button active feedback */
+button {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
 button:active {
   transform: scale(0.97);
 }
@@ -291,4 +299,4 @@ input[type="month"]::-webkit-clear-button,
 input[type="datetime-local"]::-webkit-clear-button {
   display: none !important;
   -webkit-appearance: none !important;
-}
+}

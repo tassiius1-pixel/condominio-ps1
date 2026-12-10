@@ -76,22 +76,28 @@ const Header: React.FC<HeaderProps> = ({
   }, [mobileMenuOpen]);
 
   useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
+    // Lê a rolagem no máximo 1 vez por quadro e só muda o estado quando
+    // necessário, para a rolagem continuar fluida no celular.
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const currentScrollY = Math.max(0, window.scrollY);
+      const delta = currentScrollY - lastScrollY.current;
 
-      // Scrolled state for styling
-      setScrolled(currentScrollY > 20);
+      setScrolled(prev => (prev === currentScrollY > 20 ? prev : currentScrollY > 20));
 
-      // Smart Show/Hide Logic
-      if (currentScrollY > lastScrollY.current && currentScrollY > 100) {
-        // Scrolling Down & past threshold
-        setVisible(false);
-      } else {
-        // Scrolling Up
-        setVisible(true);
-      }
+      // Ignora tremidinhas pequenas (ex.: efeito elástico do iPhone)
+      if (Math.abs(delta) < 8) return;
 
+      const shouldShow = !(delta > 0 && currentScrollY > 100);
+      setVisible(prev => (prev === shouldShow ? prev : shouldShow));
       lastScrollY.current = currentScrollY;
+    };
+    const handleScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -174,8 +180,8 @@ const Header: React.FC<HeaderProps> = ({
   const managementItems = navItems.filter(i => i.adminOnly);
 
   return (
-    <div className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-in-out px-4 py-4 lg:hidden ${visible || mobileMenuOpen ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'}`}>
-      <header className={`bg-white max-w-7xl mx-auto rounded-[2.5rem] transition-all duration-300 shadow-xl shadow-gray-200/50 border border-gray-100 ${scrolled ? 'shadow-2xl shadow-indigo-200/50 border-b border-gray-100 py-1' : ''}`}>
+    <div className={`fixed top-0 left-0 right-0 z-50 transition-[transform,opacity] duration-300 ease-out will-change-transform px-4 py-4 lg:hidden ${visible || mobileMenuOpen ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'}`}>
+      <header className={`bg-white max-w-7xl mx-auto rounded-[2.5rem] shadow-xl shadow-gray-200/50 border border-gray-100 ${scrolled ? 'py-1' : ''}`}>
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex justify-between items-center h-16">
             {/* LOGO */}

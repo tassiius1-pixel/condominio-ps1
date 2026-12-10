@@ -1,5 +1,5 @@
 import React from 'react';
-import { Reservation, Role } from '../../types';
+import { Reservation, Role, WaitlistEntry } from '../../types';
 import { ChevronLeftIcon, TrashIcon } from '../Icons';
 
 interface FacilityProps {
@@ -11,6 +11,12 @@ interface FacilityProps {
     isReserved: boolean;
     isDisabled: boolean;
     onReserve: (area: any) => void;
+    waitlistCount: number;
+    myWaitlistPosition: number | null;
+    canJoinWaitlist: boolean;
+    onJoinWaitlist: (area: any) => void;
+    onLeaveWaitlist: () => void;
+    waitlistBlockedReason?: string | null;
 }
 
 const FacilityCard: React.FC<FacilityProps> = ({
@@ -21,10 +27,16 @@ const FacilityCard: React.FC<FacilityProps> = ({
     btnColorClass,
     isReserved,
     isDisabled,
-    onReserve
+    onReserve,
+    waitlistCount,
+    myWaitlistPosition,
+    canJoinWaitlist,
+    onJoinWaitlist,
+    onLeaveWaitlist,
+    waitlistBlockedReason
 }) => (
-    <div className={`relative overflow-hidden rounded-xl border transition-all duration-300 ${isReserved ? 'bg-gray-50 border-gray-200 opacity-75' : 'bg-white border-gray-200 hover:shadow-md hover:border-gray-300'}`}>
-        <div className="p-4 flex items-center justify-between">
+    <div className={`relative overflow-hidden rounded-xl border transition-all duration-300 ${isReserved ? 'bg-gray-50 border-gray-200' : 'bg-white border-gray-200 hover:shadow-md hover:border-gray-300'}`}>
+        <div className={`p-4 flex items-center justify-between ${isReserved ? 'opacity-60' : ''}`}>
             <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${colorClass}`}>
                     <Icon className="w-5 h-5" />
@@ -52,6 +64,36 @@ const FacilityCard: React.FC<FacilityProps> = ({
                 </span>
             )}
         </div>
+
+        {/* Lista de espera (discreta) */}
+        {isReserved && (myWaitlistPosition !== null || canJoinWaitlist || waitlistCount > 0 || !!waitlistBlockedReason) && (
+            <div className="mx-4 mb-3 pt-2.5 border-t border-gray-200 flex items-center justify-between gap-3">
+                <p className={`text-[11px] ${myWaitlistPosition !== null ? 'text-emerald-700 font-semibold' : 'text-gray-500'}`}>
+                    {myWaitlistPosition !== null
+                        ? `✓ Você é o ${myWaitlistPosition}º da fila`
+                        : !canJoinWaitlist && waitlistBlockedReason
+                            ? waitlistBlockedReason
+                            : waitlistCount > 0
+                                ? `${waitlistCount} na lista de espera`
+                                : 'Lista de espera vazia'}
+                </p>
+                {myWaitlistPosition !== null ? (
+                    <button
+                        onClick={onLeaveWaitlist}
+                        className="shrink-0 text-[11px] font-semibold text-gray-400 hover:text-red-600 transition-colors"
+                    >
+                        Sair da fila
+                    </button>
+                ) : canJoinWaitlist && (
+                    <button
+                        onClick={() => onJoinWaitlist(area)}
+                        className="shrink-0 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
+                    >
+                        Entrar na fila →
+                    </button>
+                )}
+            </div>
+        )}
         {/* Progress Bar Style Indicator */}
         <div className={`h-1 w-full ${isReserved ? 'bg-gray-300' : (area === 'salao_festas' ? 'bg-purple-500' : 'bg-orange-500')}`}></div>
     </div>
@@ -64,6 +106,10 @@ interface FacilityListProps {
     onReserve: (area: 'churrasco1' | 'churrasco2' | 'salao_festas') => void;
     onCancel: (reservation: Reservation) => void;
     isDateDisabled: (date: Date, type: 'churrasco' | 'salao') => boolean;
+    dateWaitlist: WaitlistEntry[]; // Lista de espera já filtrada para a data selecionada
+    onJoinWaitlist: (area: 'churrasco1' | 'churrasco2' | 'salao_festas') => void;
+    onLeaveWaitlist: (entryId: string) => void;
+    onConfirm: (reservation: Reservation) => void;
 }
 
 const FacilityList: React.FC<FacilityListProps> = ({
@@ -72,7 +118,11 @@ const FacilityList: React.FC<FacilityListProps> = ({
     currentUser,
     onReserve,
     onCancel,
-    isDateDisabled
+    isDateDisabled,
+    dateWaitlist,
+    onJoinWaitlist,
+    onLeaveWaitlist,
+    onConfirm
 }) => {
     // Helper to check if current user has booked specific types for this date
     // Note: This logic was inside FacilityCard calls in Reservations.tsx
@@ -80,10 +130,40 @@ const FacilityList: React.FC<FacilityListProps> = ({
     const userHasSalao = !isAdminOrSindico && dateReservations.some(r => r.houseNumber === currentUser?.houseNumber && r.area === 'salao_festas');
     const userHasChurrasco = !isAdminOrSindico && dateReservations.some(r => r.houseNumber === currentUser?.houseNumber && r.area.includes('churrasco'));
 
+    // Dados da lista de espera de cada área
+    const waitlistProps = (area: 'churrasco1' | 'churrasco2' | 'salao_festas') => {
+        const queue = dateWaitlist.filter(w => w.area === area);
+        const myIndex = queue.findIndex(w => w.userId === currentUser?.id);
+        const reservation = dateReservations.find(r => r.area === area);
+        // A reserva é "minha" se for da minha casa. Reservas que o síndico/admin
+        // fez em nome de outra casa NÃO contam como dele.
+        const myHouse = currentUser?.houseNumber;
+        const isMine = !!reservation && (
+            (myHouse !== undefined && myHouse !== null && Number(reservation.houseNumber) === Number(myHouse)) ||
+            (!isAdminOrSindico && reservation.userId === currentUser?.id)
+        );
+        const pastOrBlocked = !selectedDate || isDateDisabled(selectedDate, area === 'salao_festas' ? 'salao' : 'churrasco');
+        const conflict = area === 'salao_festas' ? userHasChurrasco : userHasSalao;
+        return {
+            waitlistCount: queue.length,
+            myWaitlistPosition: myIndex >= 0 ? myIndex + 1 : null,
+            canJoinWaitlist: !!currentUser && !isMine && !pastOrBlocked && !conflict,
+            waitlistBlockedReason: !currentUser || isMine || pastOrBlocked ? null
+                : conflict ? (area === 'salao_festas'
+                    ? 'Sua casa já tem churrasqueira neste dia'
+                    : 'Sua casa já tem o Salão neste dia')
+                    : null,
+            onJoinWaitlist,
+            onLeaveWaitlist: () => myIndex >= 0 && onLeaveWaitlist(queue[myIndex].id),
+        };
+    };
+
     return (
-        <div className="space-y-6">
+        // No computador o painel inteiro (dia + regras) acompanha a rolagem junto;
+        // no celular nada fica "grudado" na tela.
+        <div className="space-y-6 lg:sticky lg:top-6">
             {/* Selected Date Info */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden sticky top-6">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
                 <div className="p-6 border-b border-gray-100 bg-gray-50/30">
                     <h3 className="text-lg font-bold text-gray-900">
                         {selectedDate ? (
@@ -120,6 +200,7 @@ const FacilityList: React.FC<FacilityListProps> = ({
                                     colorClass="bg-purple-100 text-purple-600"
                                     btnColorClass="bg-purple-600 text-white hover:bg-purple-700"
                                     isReserved={dateReservations.some(r => r.area === 'salao_festas')}
+                                    {...waitlistProps('salao_festas')}
                                     isDisabled={isDateDisabled(selectedDate, 'salao') || userHasChurrasco}
                                     onReserve={onReserve}
                                 />
@@ -131,6 +212,7 @@ const FacilityList: React.FC<FacilityListProps> = ({
                                     colorClass="bg-orange-100 text-orange-600"
                                     btnColorClass="bg-orange-600 text-white hover:bg-orange-700"
                                     isReserved={dateReservations.some(r => r.area === 'churrasco1')}
+                                    {...waitlistProps('churrasco1')}
                                     isDisabled={isDateDisabled(selectedDate, 'churrasco') || userHasSalao}
                                     onReserve={onReserve}
                                 />
@@ -142,6 +224,7 @@ const FacilityList: React.FC<FacilityListProps> = ({
                                     colorClass="bg-amber-100 text-amber-600"
                                     btnColorClass="bg-amber-500 text-white hover:bg-amber-600"
                                     isReserved={dateReservations.some(r => r.area === 'churrasco2')}
+                                    {...waitlistProps('churrasco2')}
                                     isDisabled={isDateDisabled(selectedDate, 'churrasco') || userHasSalao}
                                     onReserve={onReserve}
                                 />
@@ -165,8 +248,25 @@ const FacilityList: React.FC<FacilityListProps> = ({
                                                         <p className="text-[10px] text-gray-500">
                                                             {res.userName.split(' ')[0]} • {res.area === 'salao_festas' ? 'Salão' : res.area === 'churrasco1' ? 'Churrasq. 1' : 'Churrasq. 2'}
                                                         </p>
+                                                        {res.confirmedAt ? (
+                                                            <p className="text-[10px] font-bold text-green-600 mt-0.5">✓ Confirmada</p>
+                                                        ) : res.confirmationRequestedAt ? (
+                                                            <p className="text-[10px] font-bold text-amber-600 mt-0.5">⏳ Aguardando confirmação</p>
+                                                        ) : (
+                                                            <p className="text-[10px] text-gray-400 mt-0.5">Confirmação 7 dias antes</p>
+                                                        )}
                                                     </div>
                                                 </div>
+
+                                                <div className="flex items-center gap-1">
+                                                {!res.confirmedAt && res.confirmationRequestedAt && currentUser?.id === res.userId && (
+                                                    <button
+                                                        onClick={() => onConfirm(res)}
+                                                        className="px-2.5 py-1.5 bg-green-600 text-white rounded-lg text-[10px] font-bold uppercase tracking-wide hover:bg-green-700 active:scale-95 transition-all"
+                                                    >
+                                                        Confirmar
+                                                    </button>
+                                                )}
 
                                                 {(currentUser?.id === res.userId || [Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser?.role || Role.PROPRIETARIO)) && (
                                                     <button
@@ -177,6 +277,7 @@ const FacilityList: React.FC<FacilityListProps> = ({
                                                         <TrashIcon className="w-4 h-4" />
                                                     </button>
                                                 )}
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -195,15 +296,15 @@ const FacilityList: React.FC<FacilityListProps> = ({
                 <ul className="text-xs text-blue-800 space-y-2 leading-relaxed">
                     <li className="flex gap-2">
                         <span className="font-bold">•</span>
-                        <span><strong>Churrasqueiras:</strong> Antecedência máx. de 15 dias.</span>
-                    </li>
-                    <li className="flex gap-2">
-                        <span className="font-bold">•</span>
-                        <span><strong>Salão de Festas:</strong> Antecedência máx. de 6 meses.</span>
-                    </li>
-                    <li className="flex gap-2">
-                        <span className="font-bold">•</span>
                         <span><strong>Exclusividade:</strong> Não é permitido reservar Salão e Churrasqueira no mesmo dia.</span>
+                    </li>
+                    <li className="flex gap-2">
+                        <span className="font-bold">•</span>
+                        <span><strong>Confirmação:</strong> 7 dias antes da data você recebe um aviso para confirmar no app. Se não confirmar e houver lista de espera, a administração entra em contato.</span>
+                    </li>
+                    <li className="flex gap-2">
+                        <span className="font-bold">•</span>
+                        <span><strong>Lista de espera:</strong> se a área estiver ocupada, entre na fila. Se a reserva for cancelada, ela passa automaticamente para o 1º da fila, que é avisado no celular.</span>
                     </li>
                     {(currentUser?.role === Role.ADMIN || currentUser?.role === Role.SINDICO || currentUser?.role === Role.SUBSINDICO) && (
                         <li className="flex gap-2 text-red-600 font-bold mt-2 pt-2 border-t border-blue-200">

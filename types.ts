@@ -65,6 +65,7 @@ export interface User {
   email: string;
   phone?: string;
   isApproved?: boolean;
+  pushEnabled?: boolean;
 }
 
 export interface Comment {
@@ -121,6 +122,18 @@ export interface Reservation {
   userName: string;
   date: string; // YYYY-MM-DD
   area: 'churrasco1' | 'churrasco2' | 'salao_festas';
+  houseNumber: number;
+  createdAt: string;
+  confirmedAt?: string | null;
+  confirmationRequestedAt?: string | null;
+}
+
+export interface WaitlistEntry {
+  id: string;
+  area: 'churrasco1' | 'churrasco2' | 'salao_festas';
+  date: string; // YYYY-MM-DD
+  userId: string;
+  userName: string;
   houseNumber: number;
   createdAt: string;
 }

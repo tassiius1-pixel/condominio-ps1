@@ -9,13 +9,15 @@ import AdminReservationModal from './reservations/AdminReservationModal';
 import CalendarGrid from './reservations/CalendarGrid';
 import FacilityList from './reservations/FacilityList';
 import Skeleton from './Skeleton';
+import { requestPushPermission } from '../services/pushNotifications';
+import { iosNeedsInstall } from '../utils/pushSupport';
 
 interface ReservationsProps {
     setView?: (view: any) => void;
 }
 
 const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
-    const { reservations, addReservation, cancelReservation, addToast, loading } = useData();
+    const { reservations, addReservation, cancelReservation, addToast, loading, waitlist, joinWaitlist, leaveWaitlist, confirmReservation } = useData();
     const { currentUser } = useAuth();
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -54,22 +56,66 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
         const checkDate = new Date(date);
         checkDate.setHours(0, 0, 0, 0);
 
-        if (checkDate < today) return true;
-
-        const diffTime = Math.abs(checkDate.getTime() - today.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-        if (type === 'churrasco') {
-            return diffDays > 14;
-        } else {
-            return diffDays > 180;
-        }
+        // Apenas datas passadas ficam bloqueadas (sem limite de antecedência)
+        return checkDate < today;
     };
 
     const getReservationsForDate = (date: Date) => {
         const dateString = date.toISOString().split('T')[0];
         return reservations.filter(r => r.date === dateString);
     };
+
+    const getWaitlistForDate = (date: Date) => {
+        const dateString = date.toISOString().split('T')[0];
+        return waitlist.filter(w => w.date === dateString);
+    };
+
+    // Garante que este celular está registrado para receber o aviso
+    const ensurePushEnabled = async () => {
+        if (!currentUser) return;
+        if (iosNeedsInstall()) {
+            addToast('No iPhone, para receber o aviso no celular, adicione o app à Tela de Início (botão Compartilhar → "Adicionar à Tela de Início"). Enquanto isso, o aviso aparece no sino do app.', 'info');
+            return;
+        }
+        try {
+            const result = await requestPushPermission(currentUser.id);
+            if (result.status !== 'granted') {
+                addToast('As notificações estão desativadas neste aparelho. Você verá o aviso apenas no sino do app. Ative as notificações nas configurações do celular.', 'info');
+            }
+        } catch (err) {
+            console.error('Erro ao ativar notificações:', err);
+        }
+    };
+
+    const handleJoinWaitlist = async (area: 'churrasco1' | 'churrasco2' | 'salao_festas') => {
+        if (!selectedDate || !currentUser) return;
+        const ok = await joinWaitlist({
+            area,
+            date: selectedDate.toISOString().split('T')[0],
+            userId: currentUser.id,
+            userName: currentUser.name,
+            houseNumber: currentUser.houseNumber,
+        });
+        if (ok) await ensurePushEnabled();
+    };
+
+    const myPendingConfirmations = reservations
+        .filter(r => r.userId === currentUser?.id && !r.confirmedAt && r.confirmationRequestedAt)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+    const isAdminRole = !!currentUser && [Role.ADMIN, Role.SINDICO, Role.SUBSINDICO].includes(currentUser.role);
+    const todayStr = new Date().toISOString().split('T')[0];
+    const unconfirmedForAdmin = isAdminRole
+        ? reservations
+            .filter(r => !r.confirmedAt && r.confirmationRequestedAt && r.date >= todayStr &&
+                waitlist.some(w => w.date === r.date && w.area === r.area))
+            .sort((a, b) => a.date.localeCompare(b.date))
+        : [];
+    const hoursSince = (iso?: string | null) =>
+        iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 3600000) : 0;
+
+    const formatArea = (area: string) =>
+        area === 'salao_festas' ? 'Salão de Festas' : area === 'churrasco1' ? 'Churrasqueira 1' : 'Churrasqueira 2';
 
     const processReservation = async (area: 'churrasco1' | 'churrasco2' | 'salao_festas', houseNumber: number, userName: string) => {
         if (!selectedDate || !currentUser) return;
@@ -221,6 +267,74 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
                 </div>
             </div>
 
+            {/* Reservas aguardando confirmação */}
+            {myPendingConfirmations.length > 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+                    <div>
+                        <h3 className="text-sm font-black text-amber-900">⏳ Confirme sua reserva</h3>
+                        <p className="text-xs text-amber-800 mt-0.5">
+                            Toque em "Confirmar" para avisar a administração que você vai usar o espaço.
+                        </p>
+                    </div>
+                    {myPendingConfirmations.map(r => (
+                        <div key={r.id} className="flex items-center justify-between gap-3 bg-white rounded-xl border border-amber-100 p-3">
+                            <p className="text-xs font-bold text-gray-800">
+                                {formatArea(r.area)} • {new Date(r.date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}
+                            </p>
+                            <button
+                                onClick={() => confirmReservation(r.id)}
+                                className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-green-700 active:scale-95 transition-all"
+                            >
+                                Confirmar
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {/* Administração: reservas não confirmadas */}
+            {unconfirmedForAdmin.length > 0 && (
+                <div className="bg-white border border-gray-200 rounded-2xl p-4 space-y-3">
+                    <div>
+                        <h3 className="text-sm font-black text-gray-900">📋 Reservas não confirmadas com lista de espera ({unconfirmedForAdmin.length})</h3>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                            Reservas sem confirmação com pessoas na lista de espera. Entre em contato com o morador e confirme ou cancele (ao cancelar, a vaga passa para o 1º da fila).
+                        </p>
+                    </div>
+                    {unconfirmedForAdmin.map(r => {
+                        const queue = waitlist.filter(w => w.date === r.date && w.area === r.area).length;
+                        const hours = hoursSince(r.confirmationRequestedAt);
+                        return (
+                            <div key={r.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-gray-100 bg-gray-50 p-3">
+                                <div>
+                                    <p className="text-xs font-bold text-gray-800">
+                                        Casa {r.houseNumber} • {r.userName.split(' ')[0]} — {formatArea(r.area)} • {new Date(r.date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}
+                                    </p>
+                                    <p className={`text-[11px] mt-0.5 ${hours >= 48 ? 'text-red-600 font-bold' : 'text-gray-500'}`}>
+                                        Aviso enviado há {hours < 1 ? 'menos de 1h' : `${hours}h`}
+                                        {queue > 0 && <span className="text-indigo-600 font-bold"> • {queue} na lista de espera</span>}
+                                    </p>
+                                </div>
+                                <div className="flex gap-2 shrink-0">
+                                    <button
+                                        onClick={() => confirmReservation(r.id)}
+                                        className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-[11px] font-bold uppercase tracking-wide hover:bg-green-700 active:scale-95 transition-all"
+                                    >
+                                        Confirmar
+                                    </button>
+                                    <button
+                                        onClick={() => handleCancelClick(r)}
+                                        className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-[11px] font-bold uppercase tracking-wide hover:bg-red-100 active:scale-95 transition-all"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
             <div className="flex flex-col lg:flex-row gap-8">
                 {/* Calendar Grid */}
                 <CalendarGrid
@@ -242,6 +356,10 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
                         onReserve={handleReserve}
                         onCancel={handleCancelClick}
                         isDateDisabled={isDateDisabled}
+                        dateWaitlist={selectedDate ? getWaitlistForDate(selectedDate) : []}
+                        onJoinWaitlist={handleJoinWaitlist}
+                        onLeaveWaitlist={leaveWaitlist}
+                        onConfirm={(r) => confirmReservation(r.id)}
                     />
                 </div>
             </div>
@@ -251,7 +369,9 @@ const Reservations: React.FC<ReservationsProps> = ({ setView }) => {
                 onClose={() => setReservationToCancel(null)}
                 onConfirm={confirmCancel}
                 title="Cancelar Reserva"
-                message="Tem certeza que deseja cancelar esta reserva? Esta ação não pode ser desfeita."
+                message={reservationToCancel && getWaitlistForDate(new Date(reservationToCancel.date + 'T12:00:00')).some(w => w.area === reservationToCancel.area)
+                    ? "Tem certeza que deseja cancelar esta reserva? Há pessoas na lista de espera: a vaga passará automaticamente para a próxima da fila."
+                    : "Tem certeza que deseja cancelar esta reserva? Esta ação não pode ser desfeita."}
                 confirmText="Sim, Cancelar"
                 cancelText="Não, Manter"
             />
