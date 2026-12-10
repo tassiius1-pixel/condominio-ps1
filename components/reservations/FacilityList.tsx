@@ -65,52 +65,33 @@ const FacilityCard: React.FC<FacilityProps> = ({
             )}
         </div>
 
-        {/* Lista de espera */}
+        {/* Lista de espera (discreta) */}
         {isReserved && (myWaitlistPosition !== null || canJoinWaitlist || waitlistCount > 0 || !!waitlistBlockedReason) && (
-            <div className="px-4 pb-4">
-                <div className={`flex items-center gap-3 rounded-xl border p-3 ${myWaitlistPosition !== null
-                    ? 'bg-emerald-50 border-emerald-100'
-                    : 'bg-white border-gray-200'}`}>
-                    {/* Ícone / posição */}
-                    <div className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-sm font-black ${myWaitlistPosition !== null
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-indigo-50 text-indigo-600'}`}>
-                        {myWaitlistPosition !== null ? `${myWaitlistPosition}º` : '⏳'}
-                    </div>
-
-                    {/* Texto */}
-                    <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold text-gray-800 leading-tight whitespace-nowrap">
-                            {myWaitlistPosition !== null ? 'Você está na fila' : 'Lista de espera'}
-                        </p>
-                        <p className="text-[11px] text-gray-500 leading-tight mt-0.5">
-                            {myWaitlistPosition !== null
-                                ? 'Se liberar, a vaga é sua. Você será avisado.'
-                                : !canJoinWaitlist && waitlistBlockedReason
-                                    ? waitlistBlockedReason
-                                    : waitlistCount > 0
-                                        ? `${waitlistCount} na fila`
-                                        : 'Ninguém na fila ainda'}
-                        </p>
-                    </div>
-
-                    {/* Ação */}
-                    {myWaitlistPosition !== null ? (
-                        <button
-                            onClick={onLeaveWaitlist}
-                            className="shrink-0 px-3 py-2 rounded-lg text-xs font-bold text-emerald-700 bg-white border border-emerald-200 hover:text-red-600 hover:border-red-200 transition-colors"
-                        >
-                            Sair
-                        </button>
-                    ) : canJoinWaitlist && (
-                        <button
-                            onClick={() => onJoinWaitlist(area)}
-                            className="shrink-0 px-3.5 py-2 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-colors"
-                        >
-                            Entrar na fila
-                        </button>
-                    )}
-                </div>
+            <div className="mx-4 mb-3 pt-2.5 border-t border-gray-200 flex items-center justify-between gap-3">
+                <p className={`text-[11px] ${myWaitlistPosition !== null ? 'text-emerald-700 font-semibold' : 'text-gray-500'}`}>
+                    {myWaitlistPosition !== null
+                        ? `✓ Você é o ${myWaitlistPosition}º da fila`
+                        : !canJoinWaitlist && waitlistBlockedReason
+                            ? waitlistBlockedReason
+                            : waitlistCount > 0
+                                ? `${waitlistCount} na lista de espera`
+                                : 'Lista de espera vazia'}
+                </p>
+                {myWaitlistPosition !== null ? (
+                    <button
+                        onClick={onLeaveWaitlist}
+                        className="shrink-0 text-[11px] font-semibold text-gray-400 hover:text-red-600 transition-colors"
+                    >
+                        Sair da fila
+                    </button>
+                ) : canJoinWaitlist && (
+                    <button
+                        onClick={() => onJoinWaitlist(area)}
+                        className="shrink-0 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
+                    >
+                        Entrar na fila →
+                    </button>
+                )}
             </div>
         )}
         {/* Progress Bar Style Indicator */}
