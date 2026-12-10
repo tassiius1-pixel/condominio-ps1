@@ -24,3 +24,9 @@ dist-ssr
 *.sw?
 .vercel
 .env*.local
+
+# Chave de assinatura do app Android (nunca versionar)
+*.jks
+*.keystore
+upload_certificate.pem
+keystore.properties
