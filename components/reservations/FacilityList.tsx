@@ -35,8 +35,8 @@ const FacilityCard: React.FC<FacilityProps> = ({
     onLeaveWaitlist,
     waitlistBlockedReason
 }) => (
-    <div className={`relative overflow-hidden rounded-xl border transition-all duration-300 ${isReserved ? 'bg-gray-50 border-gray-200 opacity-75' : 'bg-white border-gray-200 hover:shadow-md hover:border-gray-300'}`}>
-        <div className="p-4 flex items-center justify-between">
+    <div className={`relative overflow-hidden rounded-xl border transition-all duration-300 ${isReserved ? 'bg-gray-50 border-gray-200' : 'bg-white border-gray-200 hover:shadow-md hover:border-gray-300'}`}>
+        <div className={`p-4 flex items-center justify-between ${isReserved ? 'opacity-60' : ''}`}>
             <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${colorClass}`}>
                     <Icon className="w-5 h-5" />
@@ -65,33 +65,32 @@ const FacilityCard: React.FC<FacilityProps> = ({
             )}
         </div>
 
-        {/* Lista de espera */}
+        {/* Lista de espera (discreta) */}
         {isReserved && (myWaitlistPosition !== null || canJoinWaitlist || waitlistCount > 0 || !!waitlistBlockedReason) && (
-            <div className="px-4 pb-3 -mt-1 flex items-center justify-between gap-2">
-                <p className="text-[11px] text-gray-500">
+            <div className="mx-4 mb-3 pt-2.5 border-t border-gray-200 flex items-center justify-between gap-3">
+                <p className={`text-[11px] ${myWaitlistPosition !== null ? 'text-emerald-700 font-semibold' : 'text-gray-500'}`}>
                     {myWaitlistPosition !== null
-                        ? <>Você é o <strong className="text-indigo-600">{myWaitlistPosition}º</strong> da lista de espera</>
-                        : waitlistCount > 0
-                            ? `${waitlistCount} ${waitlistCount === 1 ? 'pessoa' : 'pessoas'} na lista de espera`
-                            : 'Ninguém na lista de espera'}
+                        ? `✓ Você é o ${myWaitlistPosition}º da fila`
+                        : !canJoinWaitlist && waitlistBlockedReason
+                            ? waitlistBlockedReason
+                            : waitlistCount > 0
+                                ? `${waitlistCount} na lista de espera`
+                                : 'Lista de espera vazia'}
                 </p>
                 {myWaitlistPosition !== null ? (
                     <button
                         onClick={onLeaveWaitlist}
-                        className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wide text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        className="shrink-0 text-[11px] font-semibold text-gray-400 hover:text-red-600 transition-colors"
                     >
                         Sair da fila
                     </button>
                 ) : canJoinWaitlist && (
                     <button
                         onClick={() => onJoinWaitlist(area)}
-                        className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wide bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
+                        className="shrink-0 text-[11px] font-bold text-indigo-600 hover:text-indigo-800 transition-colors"
                     >
-                        Entrar na lista de espera
+                        Entrar na fila →
                     </button>
-                )}
-                {myWaitlistPosition === null && !canJoinWaitlist && waitlistBlockedReason && (
-                    <span className="text-[10px] font-semibold text-gray-400 text-right">{waitlistBlockedReason}</span>
                 )}
             </div>
         )}
